@@ -19,18 +19,18 @@ File upload/download service for portfolio platform.
 
 ## Tech Stack
 
-- **Language**: Go 1.26.5
+- **Language**: Go 1.27.4
 - **Framework**: Gin
 - **Database**: PostgreSQL (GORM)
-- **Storage**: MinIO (S3-compatible)
+- **Storage**: S3 (LocalStack locally)
 - **Documentation**: Swagger/OpenAPI
 
 ## Prerequisites
 
-- Go 1.26+
-- Node.js 22+ and npm 11+
+- Go 1.27.4+
+- Node.js 22+ and npm 11.10+
 - PostgreSQL (or use Docker Compose)
-- MinIO (or use Docker Compose)
+- LocalStack S3 (or use Docker Compose)
 
 ## Project Structure
 
@@ -54,7 +54,8 @@ files-api/
 ### Using Docker Compose
 
 ```bash
-docker-compose up -d
+# From infrastructure directory
+docker compose up -d files-api
 ```
 
 ### Local Development
@@ -74,9 +75,9 @@ DB_PORT=5432
 DB_USER=portfolio_admin
 DB_PASSWORD=portfolio_admin_dev_pass
 DB_NAME=portfolio
-S3_ENDPOINT=http://localhost:9000
-S3_ACCESS_KEY=minioadmin
-S3_SECRET_KEY=minioadmin
+S3_ENDPOINT=http://localhost:4566
+S3_ACCESS_KEY=files-api-user
+S3_SECRET_KEY=files-api-secret-change-in-production
 S3_USE_SSL=false
 S3_IMAGES_BUCKET=images
 S3_DOCUMENTS_BUCKET=documents
@@ -88,7 +89,7 @@ AUTH_SERVICE_URL=http://localhost:8084/api/v1
 
 ```bash
 # From infrastructure directory
-docker-compose up -d postgres minio flyway auth-service
+docker compose up -d postgres localstack flyway auth-service
 ```
 
 1. Run the service:
@@ -113,8 +114,9 @@ task test:coverage       # Run tests with coverage report
 task clean               # Clean build artifacts
 
 # Code quality
-task format              # Format code with gofmt
-task tidy                # Tidy and verify go.mod
+task format              # Format code with golangci-lint fmt
+task tidy                # Tidy go.mod
+task verify              # Verify downloaded dependencies
 task lint                # Run golangci-lint
 task vet                 # Run go vet
 
@@ -124,12 +126,11 @@ task security:vuln       # Check for vulnerabilities with govulncheck
 
 # Docker
 task docker:build        # Build Docker image
-task docker:run          # Run service in Docker container
-task docker:stop         # Stop running Docker container
-task docker:logs         # View Docker container logs
 
 # CI/CD
-task ci:all              # Run all CI checks
+task ci:all              # Install tools, format, tidy, vet, then ci:checks
+task ci:checks           # Run the CI checks in parallel
+task ci:fix              # Auto-fix formatting, go.mod and Markdown
 ```
 
 Using Go directly:
@@ -180,9 +181,9 @@ When running, Swagger UI is available at:
 | `DB_PASSWORD` | Database password | - |
 | `DB_NAME` | Database name | `portfolio` |
 | `DB_SSLMODE` | PostgreSQL SSL mode | `disable` |
-| `S3_ENDPOINT` | MinIO/S3 endpoint URL | `http://localhost:9000` |
-| `S3_ACCESS_KEY` | MinIO/S3 access key (optional for AWS IAM) | `minioadmin` |
-| `S3_SECRET_KEY` | MinIO/S3 secret key (optional for AWS IAM) | `minioadmin` |
+| `S3_ENDPOINT` | S3 endpoint URL | - |
+| `S3_ACCESS_KEY` | S3 access key (optional for AWS IAM) | - |
+| `S3_SECRET_KEY` | S3 secret key (optional for AWS IAM) | - |
 | `S3_USE_SSL` | Use SSL for S3 | `false` |
 | `S3_IMAGES_BUCKET` | S3 bucket for portfolio images | `images` |
 | `S3_DOCUMENTS_BUCKET` | S3 bucket for documents | `documents` |
