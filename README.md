@@ -27,7 +27,7 @@ File upload/download service for portfolio platform.
 
 ## Prerequisites
 
-- Go 1.27+
+- Go 1.27.4+
 - Node.js 22+ and npm 11.10+
 - PostgreSQL (or use Docker Compose)
 - LocalStack S3 (or use Docker Compose)
@@ -114,7 +114,7 @@ task test:coverage       # Run tests with coverage report
 task clean               # Clean build artifacts
 
 # Code quality
-task format              # Format code with gofmt
+task format              # Format code with golangci-lint fmt
 task tidy                # Tidy go.mod
 task verify              # Verify downloaded dependencies
 task lint                # Run golangci-lint
