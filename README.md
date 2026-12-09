@@ -19,7 +19,7 @@ File upload/download service for portfolio platform.
 
 ## Tech Stack
 
-- **Language**: Go 1.27.4
+- **Language**: Go 1.27.5
 - **Framework**: Gin
 - **Database**: PostgreSQL (GORM)
 - **Storage**: S3 (LocalStack locally)
@@ -27,7 +27,7 @@ File upload/download service for portfolio platform.
 
 ## Prerequisites
 
-- Go 1.27.4+
+- Go 1.27.5+
 - Node.js 22+ and npm 11.10+
 - PostgreSQL (or use Docker Compose)
 - LocalStack S3 (or use Docker Compose)
