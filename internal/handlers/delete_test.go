@@ -45,15 +45,15 @@ func TestDeleteFile_Success(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/1", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/1")
 
 	if w.Code != http.StatusOK {
 		t.Errorf("expected status %d, got %d", http.StatusOK, w.Code)
 	}
 
 	// Verify storage was called with correct parameters
-	if deletedBucket != testImagesBucket {
-		t.Errorf("expected bucket %s, got %s", testImagesBucket, deletedBucket)
+	if deletedBucket != testBucket {
+		t.Errorf("expected bucket %s, got %s", testBucket, deletedBucket)
 	}
 	if deletedKey != testFileKey {
 		t.Errorf("expected key %s, got %s", testFileKey, deletedKey)
@@ -78,7 +78,7 @@ func TestDeleteFile_InvalidID(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/invalid", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/invalid")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected status %d, got %d", http.StatusBadRequest, w.Code)
@@ -101,7 +101,7 @@ func TestDeleteFile_NotFound(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/999", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/999")
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected status %d, got %d", http.StatusNotFound, w.Code)
@@ -120,7 +120,7 @@ func TestDeleteFile_RepositoryError(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/1", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/1")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -148,7 +148,7 @@ func TestDeleteFile_S3DeleteError(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/1", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/1")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -185,7 +185,7 @@ func TestDeleteFile_DBDeleteError(t *testing.T) {
 	router := setupTestRouter()
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/1", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/1")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -224,8 +224,7 @@ func TestDeleteFile_ContextPropagation(t *testing.T) {
 	cfg := createTestConfig()
 	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
 
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
+	router := setupTestRouter()
 
 	// Add middleware that injects a sentinel value into the context
 	router.Use(func(c *gin.Context) {
@@ -236,7 +235,7 @@ func TestDeleteFile_ContextPropagation(t *testing.T) {
 
 	router.DELETE("/api/v1/files/:id", handler.DeleteFile)
 
-	w := performRequest(router, http.MethodDelete, "/api/v1/files/1", nil)
+	w := performRequest(router, http.MethodDelete, "/api/v1/files/1")
 
 	if w.Code != http.StatusOK {
 		t.Errorf("expected status %d, got %d", http.StatusOK, w.Code)

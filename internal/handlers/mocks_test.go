@@ -22,17 +22,13 @@ import (
 // =============================================================================
 
 const (
-	testFileName     = "test-image.png"
-	testFileKey      = "abc123-def456.png"
-	testBucket       = "images"
-	testMimeType     = "image/png"
-	testFileType     = "portfolio-image"
-	testFileSize     = int64(1024)
-	testMaxFileSize  = int64(10485760) // 10MB
-	testImagesBucket = "images"
-	testDocsBucket   = "documents"
-	testMiniBucket   = "miniatures"
-	testAvatarBucket = "character-portraits"
+	testFileName    = "test-image.png"
+	testFileKey     = "abc123-def456.png"
+	testBucket      = "portfolio-files"
+	testMimeType    = "image/png"
+	testFileType    = "portfolio-image"
+	testFileSize    = int64(1024)
+	testMaxFileSize = int64(10485760) // 10MB
 )
 
 // =============================================================================
@@ -153,10 +149,7 @@ func setupTestRouter() *gin.Engine {
 func createTestConfig() *config.Config {
 	return &config.Config{
 		S3Config: commonConfig.S3Config{
-			ImagesBucket:     testImagesBucket,
-			DocumentsBucket:  testDocsBucket,
-			MiniaturesBucket: testMiniBucket,
-			AvatarsBucket:    testAvatarBucket,
+			Bucket: testBucket,
 		},
 		MaxFileSize:      testMaxFileSize,
 		AllowedFileTypes: []string{"image/png", "image/jpeg", "image/gif", "application/pdf"},
@@ -176,14 +169,9 @@ func createTestFile() *repository.StorageFile {
 	}
 }
 
-func performRequest(router *gin.Engine, method, path string, body io.Reader, headers ...map[string]string) *httptest.ResponseRecorder {
+func performRequest(router *gin.Engine, method, path string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(method, path, body)
-	if len(headers) > 0 {
-		for key, value := range headers[0] {
-			req.Header.Set(key, value)
-		}
-	}
+	req := httptest.NewRequest(method, path, nil)
 	router.ServeHTTP(w, req)
 	return w
 }

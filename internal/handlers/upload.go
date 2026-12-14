@@ -20,10 +20,11 @@ import (
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "File to upload"
-// @Param fileType formData string true "File type: portfolio-image, miniature-image, hero-avatar, document"
+// @Param fileType formData string true "File type: portfolio-image, miniature-image, document"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Security BearerAuth
 // @Router /files [post]
@@ -38,7 +39,7 @@ func (h *Handler) UploadFile(c *gin.Context) {
 	// Get required fileType parameter
 	fileType := c.PostForm("fileType")
 	if fileType == "" {
-		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required (portfolio-image, miniature-image, hero-avatar, document)")
+		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required (portfolio-image, miniature-image, document)")
 		return
 	}
 
@@ -55,6 +56,13 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 
+	// Determine bucket based on file type
+	bucket, err := h.getBucketForFileType(fileType, contentType)
+	if err != nil {
+		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	// Generate unique key
 	ext := filepath.Ext(file.Filename)
 	key := fmt.Sprintf("%s%s", uuid.New().String(), ext)
@@ -66,13 +74,6 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 	defer src.Close()
-
-	// Determine bucket based on file type
-	bucket, err := h.getBucketForFileType(fileType, contentType)
-	if err != nil {
-		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
-		return
-	}
 
 	// Upload to S3
 	if err := h.storage.PutObject(c.Request.Context(), bucket, key, src, file.Size, contentType); err != nil {
@@ -135,7 +136,7 @@ func (h *Handler) getBucketForFileType(fileType, contentType string) (string, er
 
 	// Validate content type matches fileType
 	switch fileType {
-	case "portfolio-image", "miniature-image", "hero-avatar":
+	case "portfolio-image", "miniature-image":
 		if !strings.HasPrefix(contentType, "image/") {
 			return "", fmt.Errorf("%s requires image content type", fileType)
 		}

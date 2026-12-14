@@ -25,7 +25,7 @@ func TestDownloadFile_InvalidFileType(t *testing.T) {
 	router := setupTestRouter()
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/invalid-type/abc123.png", nil)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/invalid-type/abc123.png")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected status %d, got %d", http.StatusBadRequest, w.Code)
@@ -44,7 +44,7 @@ func TestDownloadFile_FileNotInDatabase(t *testing.T) {
 	router := setupTestRouter()
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/nonexistent.png", nil)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/nonexistent.png")
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected status %d, got %d", http.StatusNotFound, w.Code)
@@ -63,7 +63,7 @@ func TestDownloadFile_DatabaseError(t *testing.T) {
 	router := setupTestRouter()
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/test.png", nil)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/test.png")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -91,7 +91,7 @@ func TestDownloadFile_StorageGetObjectError(t *testing.T) {
 	router := setupTestRouter()
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/"+testFileKey, nil)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/"+testFileKey)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected status %d, got %d", http.StatusNotFound, w.Code)
@@ -99,6 +99,33 @@ func TestDownloadFile_StorageGetObjectError(t *testing.T) {
 
 	if !strings.Contains(w.Body.String(), "file not found in storage") {
 		t.Errorf("expected 'file not found in storage' error, got %s", w.Body.String())
+	}
+}
+
+func TestDownloadFile_TypeMismatch(t *testing.T) {
+	mockRepo := &mockRepository{
+		getFileByKeyFunc: func(_ context.Context, _, _ string) (*repository.StorageFile, error) {
+			return createTestFile(), nil
+		},
+	}
+
+	mockStore := &mockStorage{
+		getObjectFunc: func(_ context.Context, _, _ string) (*minio.Object, error) {
+			t.Error("storage should not be read for a file requested under another type")
+			return nil, errors.New("unexpected read")
+		},
+	}
+
+	cfg := createTestConfig()
+	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
+
+	router := setupTestRouter()
+	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
+
+	w := performRequest(router, http.MethodGet, "/api/v1/files/document/"+testFileKey)
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("expected status %d, got %d", http.StatusNotFound, w.Code)
 	}
 }
 
@@ -126,7 +153,7 @@ func TestDownloadFile_PathTraversalAttempt(t *testing.T) {
 	}
 
 	for _, path := range traversalPaths {
-		w := performRequest(router, http.MethodGet, path, nil)
+		w := performRequest(router, http.MethodGet, path)
 		// Should return 400 (bad request) or 404 (not found), not 200
 		if w.Code != http.StatusBadRequest && w.Code != http.StatusNotFound {
 			t.Errorf("path traversal attempt should be blocked: %s returned %d", path, w.Code)
@@ -147,8 +174,7 @@ func TestDownloadFile_ContextPropagation(t *testing.T) {
 	cfg := createTestConfig()
 	handler := New(mockRepo, nil, cfg, &mockActionLogRepo{})
 
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
+	router := setupTestRouter()
 
 	// Add middleware that injects a sentinel value into the context
 	router.Use(func(c *gin.Context) {
@@ -159,7 +185,7 @@ func TestDownloadFile_ContextPropagation(t *testing.T) {
 
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/test.png", nil)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/portfolio-image/test.png")
 
 	// Should be 404 due to record not found
 	if w.Code != http.StatusNotFound {

@@ -3,7 +3,7 @@ module github.com/GunarsK-portfolio/files-api
 go 1.27.5
 
 require (
-	github.com/GunarsK-portfolio/portfolio-common v0.55.0
+	github.com/GunarsK-portfolio/portfolio-common v0.56.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/google/uuid v1.6.0
@@ -66,7 +66,6 @@ require (
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.66.0 // indirect
-	github.com/rabbitmq/amqp091-go v1.17.0 // indirect
 	github.com/redis/go-redis/v9 v9.24.1 // indirect
 	github.com/rs/xid v1.6.0 // indirect
 	github.com/tinylib/msgp v1.6.5 // indirect

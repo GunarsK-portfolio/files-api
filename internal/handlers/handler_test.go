@@ -34,58 +34,6 @@ func TestNew_ReturnsHandler(t *testing.T) {
 // File Type to Bucket Tests
 // =============================================================================
 
-func TestFileTypeToBucket_PortfolioImage(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
-	bucket, err := handler.fileTypeToBucket("portfolio-image")
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	if bucket != testImagesBucket {
-		t.Errorf("expected bucket %s, got %s", testImagesBucket, bucket)
-	}
-}
-
-func TestFileTypeToBucket_MiniatureImage(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
-	bucket, err := handler.fileTypeToBucket("miniature-image")
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	if bucket != testMiniBucket {
-		t.Errorf("expected bucket %s, got %s", testMiniBucket, bucket)
-	}
-}
-
-func TestFileTypeToBucket_Document(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
-	bucket, err := handler.fileTypeToBucket("document")
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	if bucket != testDocsBucket {
-		t.Errorf("expected bucket %s, got %s", testDocsBucket, bucket)
-	}
-}
-
-func TestFileTypeToBucket_HeroAvatar(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
-	bucket, err := handler.fileTypeToBucket("hero-avatar")
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	if bucket != testAvatarBucket {
-		t.Errorf("expected bucket %s, got %s", testAvatarBucket, bucket)
-	}
-}
-
 func TestFileTypeToBucket_Invalid(t *testing.T) {
 	cfg := createTestConfig()
 	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
@@ -144,19 +92,14 @@ func TestGetBucketForFileType_ValidCombinations(t *testing.T) {
 		wantBucket  string
 		wantErr     bool
 	}{
-		{"portfolio-image", "image/png", testImagesBucket, false},
-		{"portfolio-image", "image/jpeg", testImagesBucket, false},
-		{"miniature-image", "image/png", testMiniBucket, false},
-		{"miniature-image", "image/gif", testMiniBucket, false},
-		{"hero-avatar", "image/png", testAvatarBucket, false},
-		{"hero-avatar", "image/jpeg", testAvatarBucket, false},
-		{"hero-avatar", "image/webp", testAvatarBucket, false},
-		{"hero-avatar", "image/gif", testAvatarBucket, false},
-		{"document", "application/pdf", testDocsBucket, false},
+		{"portfolio-image", "image/png", testBucket, false},
+		{"portfolio-image", "image/jpeg", testBucket, false},
+		{"miniature-image", "image/png", testBucket, false},
+		{"miniature-image", "image/gif", testBucket, false},
+		{"document", "application/pdf", testBucket, false},
 		// Invalid combinations
 		{"portfolio-image", "application/pdf", "", true},
 		{"miniature-image", "text/plain", "", true},
-		{"hero-avatar", "application/pdf", "", true},
 		{"document", "image/png", "", true},
 	}
 

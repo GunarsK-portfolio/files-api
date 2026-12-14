@@ -43,6 +43,11 @@ func (h *Handler) DownloadFile(c *gin.Context) {
 		commonHandlers.HandleRepositoryError(c, err, "file not found in database", "failed to fetch file record")
 		return
 	}
+	// One bucket holds every type, so only the stored type tells them apart.
+	if fileRecord.FileType != fileType {
+		commonHandlers.RespondError(c, http.StatusNotFound, "file not found in database")
+		return
+	}
 
 	// Get file from S3
 	object, err := h.storage.GetObject(c.Request.Context(), bucket, key)

@@ -9,7 +9,7 @@ File upload/download service for portfolio platform.
 
 ## Features
 
-- File upload with JWT authentication (validated via auth-service)
+- File upload with JWT authentication
 - Public file download/streaming
 - File deletion (storage + database)
 - Semantic file types (portfolio-image, miniature-image, document)
@@ -40,9 +40,7 @@ files-api/
 │   └── api/              # Application entrypoint
 ├── internal/
 │   ├── config/           # Configuration
-│   ├── database/         # Database connection
 │   ├── handlers/         # HTTP handlers
-│   ├── middleware/       # Authentication (validates with auth-service)
 │   ├── repository/       # Data access layer
 │   ├── routes/           # Route definitions
 │   └── storage/          # MinIO/S3 integration
@@ -60,29 +58,11 @@ docker compose up -d files-api
 
 ### Local Development
 
-1. Copy environment file:
+1. Generate `.env` from `.env.example` with the shared credentials:
 
 ```bash
-cp .env.example .env
-```
-
-1. Update `.env` with your configuration:
-
-```env
-PORT=8085
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=portfolio_admin
-DB_PASSWORD=portfolio_admin_dev_pass
-DB_NAME=portfolio
-S3_ENDPOINT=http://localhost:4566
-S3_ACCESS_KEY=files-api-user
-S3_SECRET_KEY=files-api-secret-change-in-production
-S3_USE_SSL=false
-S3_IMAGES_BUCKET=images
-S3_DOCUMENTS_BUCKET=documents
-S3_MINIATURES_BUCKET=miniatures
-AUTH_SERVICE_URL=http://localhost:8084/api/v1
+# From infrastructure directory
+task env:sync
 ```
 
 1. Start infrastructure (if not running):
@@ -148,6 +128,7 @@ Base URL: `http://localhost:8085/api/v1`
 ### Health Check
 
 - `GET /health` - Service health status
+- `GET /livez` - Liveness, answers 200 without checking dependencies
 
 ### Public Endpoints
 
@@ -185,17 +166,14 @@ When running, Swagger UI is available at:
 | `S3_ACCESS_KEY` | S3 access key (optional for AWS IAM) | - |
 | `S3_SECRET_KEY` | S3 secret key (optional for AWS IAM) | - |
 | `S3_USE_SSL` | Use SSL for S3 | `false` |
-| `S3_IMAGES_BUCKET` | S3 bucket for portfolio images | `images` |
-| `S3_DOCUMENTS_BUCKET` | S3 bucket for documents | `documents` |
-| `S3_MINIATURES_BUCKET` | S3 bucket for miniatures | `miniatures` |
-| `AUTH_SERVICE_URL` | Auth service URL | `http://localhost:8084` |
+| `S3_BUCKET` | S3 bucket holding every file type | - |
 | `MAX_FILE_SIZE` | Max upload size (bytes) | `10485760` (10MB) |
 | `ALLOWED_FILE_TYPES` | Allowed MIME types | (see docs for full list) |
 
 ## Integration
 
-This API is used by admin-api for uploads and by
-public-api for file URLs.
+admin-web uploads and deletes files through this API; admin-api and
+public-api build file URLs that point at it.
 
 ## License
 
