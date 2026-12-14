@@ -3,7 +3,7 @@
 ## Overview
 
 The files-api uses Go's standard `testing` package with httptest for handler
-and route-level unit tests. **48 tests total** across handlers and routes.
+and route-level unit tests. **45 tests total** across handlers and routes.
 This service handles file uploads/downloads to MinIO/S3 storage.
 
 ## Quick Commands
@@ -40,14 +40,14 @@ go test -v -run Permission ./internal/routes/
 
 ## Test Files
 
-### `internal/handlers/` - 35 tests
+### `internal/handlers/` - 32 tests
 
 | File | Tests | Coverage |
 | ---- | ----- | -------- |
 | `delete_test.go` | 7 | Success, invalid ID, not found, errors, context |
-| `download_test.go` | 6 | Invalid type, not found, errors, traversal |
-| `upload_test.go` | 15 | Success, validation, S3/DB errors, cleanup, hostiles |
-| `handler_test.go` | 7 | Bucket mapping, content types, constructor |
+| `download_test.go` | 7 | Invalid type, type mismatch, not found, errors, traversal |
+| `upload_test.go` | 14 | Success, validation, S3/DB errors, cleanup, hostiles |
+| `handler_test.go` | 4 | Bucket mapping, content types, constructor |
 
 ### `internal/routes/` - 13 tests
 
@@ -55,8 +55,8 @@ go test -v -run Permission ./internal/routes/
 | -------- | ----- | -------- |
 | Files Routes Forbidden | 2 | POST/DELETE return 403 without permission |
 | Files Routes Allowed | 2 | POST/DELETE accessible with correct permission |
-| Permission Hierarchy | 6 | delete > edit > read > none hierarchy |
-| Middleware Error Handling | 3 | No scopes (401), invalid format (500), repo errors |
+| Permission Hierarchy | 7 | delete > edit > read > none hierarchy |
+| Middleware Error Handling | 2 | No scopes (401), invalid format (500) |
 
 ## Key Testing Patterns
 
@@ -74,12 +74,8 @@ mockRepo := &mockRepository{
 
 ```go
 path := "/api/v1/files/portfolio-image/test.png"
-w := performRequest(router, http.MethodGet, path, nil)
+w := performRequest(router, http.MethodGet, path)
 if w.Code != http.StatusOK { ... }
-
-// With custom headers
-headers := map[string]string{"Authorization": "Bearer token"}
-w := performRequest(router, http.MethodGet, path, nil, headers)
 ```
 
 **Multipart Upload Testing**: Use the `createMultipartRequest` helper
@@ -140,11 +136,11 @@ Files-api handles file storage operations:
 - **Download**: Public access, streams from S3
 - **Delete**: Requires authentication, removes from both S3 and database
 
-File types:
+File types, all stored in the one `S3_BUCKET`:
 
-- `portfolio-image` -> images bucket
-- `miniature-image` -> miniatures bucket
-- `document` -> documents bucket
+- `portfolio-image`
+- `miniature-image`
+- `document`
 
 ## Storage Layer
 
@@ -182,7 +178,7 @@ Located in `mocks_test.go`:
 | Helper | Purpose |
 | ------ | ------- |
 | `setupTestRouter()` | Creates Gin router in test mode |
-| `createTestConfig()` | Creates config with test bucket names |
+| `createTestConfig()` | Creates config with the test bucket |
 | `createTestFile()` | Creates sample StorageFile struct |
-| `performRequest(...)` | Executes HTTP request with optional headers |
+| `performRequest(...)` | Executes HTTP request |
 | `createMultipartRequest(...)` | Creates multipart upload request |

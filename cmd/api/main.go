@@ -77,7 +77,7 @@ func main() {
 	// Health checks
 	healthAgg := health.NewAggregator(3 * time.Second)
 	healthAgg.Register(health.NewPostgresChecker(db))
-	healthAgg.Register(health.NewMinIOChecker(stor.Client(), cfg.ImagesBucket))
+	healthAgg.Register(health.NewMinIOChecker(stor.Client(), cfg.Bucket))
 
 	repo := repository.New(db)
 	actionLogRepo := commonrepo.NewActionLogRepository(db)
@@ -89,7 +89,7 @@ func main() {
 	router.Use(audit.ContextMiddleware())
 	router.Use(metricsCollector.Middleware())
 
-	routes.Setup(router, handler, cfg, metricsCollector, healthAgg)
+	routes.Setup(router, handler, cfg, healthAgg)
 
 	appLogger.Info("Files API ready", "port", cfg.ServiceConfig.Port, "environment", os.Getenv("ENVIRONMENT"))
 

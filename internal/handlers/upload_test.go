@@ -127,31 +127,10 @@ func TestUploadFile_InvalidContentType(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	// Create multipart request with invalid content type
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-
-	// Create a part with custom headers for invalid content type
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test.exe"`}
-	h["Content-Type"] = []string{"application/x-executable"}
-	part, err := writer.CreatePart(h)
+	req, w, err := createMultipartRequest("test.exe", "application/x-executable", "document", []byte("fake executable data"))
 	if err != nil {
-		t.Fatalf("failed to create part: %v", err)
+		t.Fatalf("failed to create multipart request: %v", err)
 	}
-	if _, err := part.Write([]byte("fake executable data")); err != nil {
-		t.Fatalf("failed to write to part: %v", err)
-	}
-	if err := writer.WriteField("fileType", "document"); err != nil {
-		t.Fatalf("failed to write field: %v", err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatalf("failed to close writer: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -176,7 +155,7 @@ func TestUploadFile_Success(t *testing.T) {
 	createdFile := &repository.StorageFile{
 		ID:       1,
 		S3Key:    "generated-uuid.png",
-		S3Bucket: testImagesBucket,
+		S3Bucket: testBucket,
 		FileName: "test-upload.png",
 		FileSize: 15,
 		MimeType: "image/png",
@@ -209,31 +188,10 @@ func TestUploadFile_Success(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	// Create multipart request with valid file
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-
-	// Create PNG file part with proper headers
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test-upload.png"`}
-	h["Content-Type"] = []string{"image/png"}
-	part, err := writer.CreatePart(h)
+	req, w, err := createMultipartRequest("test-upload.png", "image/png", "portfolio-image", []byte("fake png data"))
 	if err != nil {
-		t.Fatalf("failed to create part: %v", err)
+		t.Fatalf("failed to create multipart request: %v", err)
 	}
-	if _, err := part.Write([]byte("fake png data")); err != nil {
-		t.Fatalf("failed to write to part: %v", err)
-	}
-	if err := writer.WriteField("fileType", "portfolio-image"); err != nil {
-		t.Fatalf("failed to write field: %v", err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatalf("failed to close writer: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
@@ -241,8 +199,8 @@ func TestUploadFile_Success(t *testing.T) {
 	}
 
 	// Verify storage was called with correct parameters
-	if s3Bucket != testImagesBucket {
-		t.Errorf("expected S3 bucket %s, got %s", testImagesBucket, s3Bucket)
+	if s3Bucket != testBucket {
+		t.Errorf("expected S3 bucket %s, got %s", testBucket, s3Bucket)
 	}
 	if s3Key == "" {
 		t.Error("expected S3 key to be generated")
@@ -364,8 +322,8 @@ func TestUploadFile_DBError_CleansUpS3Object(t *testing.T) {
 	if !s3CleanupCalled {
 		t.Error("expected S3 cleanup to be called after database error")
 	}
-	if cleanupBucket != testImagesBucket {
-		t.Errorf("expected cleanup bucket %s, got %s", testImagesBucket, cleanupBucket)
+	if cleanupBucket != testBucket {
+		t.Errorf("expected cleanup bucket %s, got %s", testBucket, cleanupBucket)
 	}
 	if cleanupKey == "" {
 		t.Error("expected cleanup key to be set")
@@ -383,7 +341,7 @@ func TestUploadFile_PDFDocument(t *testing.T) {
 	createdFile := &repository.StorageFile{
 		ID:       1,
 		S3Key:    "generated-uuid.pdf",
-		S3Bucket: testDocsBucket,
+		S3Bucket: testBucket,
 		FileName: "test-document.pdf",
 		FileSize: 8,
 		MimeType: "application/pdf",
@@ -427,11 +385,11 @@ func TestUploadFile_PDFDocument(t *testing.T) {
 	}
 
 	// Verify correct bucket selection for documents
-	if s3Bucket != testDocsBucket {
-		t.Errorf("expected S3 bucket %s, got %s", testDocsBucket, s3Bucket)
+	if s3Bucket != testBucket {
+		t.Errorf("expected S3 bucket %s, got %s", testBucket, s3Bucket)
 	}
-	if dbBucket != testDocsBucket {
-		t.Errorf("expected DB bucket %s, got %s", testDocsBucket, dbBucket)
+	if dbBucket != testBucket {
+		t.Errorf("expected DB bucket %s, got %s", testBucket, dbBucket)
 	}
 }
 
@@ -442,7 +400,7 @@ func TestUploadFile_WordDocument(t *testing.T) {
 	createdFile := &repository.StorageFile{
 		ID:       1,
 		S3Key:    "generated-uuid.docx",
-		S3Bucket: testDocsBucket,
+		S3Bucket: testBucket,
 		FileName: "test-document.docx",
 		FileSize: 9,
 		MimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -473,20 +431,11 @@ func TestUploadFile_WordDocument(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	// Create multipart request with Word document
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test-document.docx"`}
-	h["Content-Type"] = []string{"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
-	part, _ := writer.CreatePart(h)
-	_, _ = part.Write([]byte("Word data"))
-	_ = writer.WriteField("fileType", "document")
-	_ = writer.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
+	req, w, err := createMultipartRequest("test-document.docx",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document", []byte("Word data"))
+	if err != nil {
+		t.Fatalf("failed to create multipart request: %v", err)
+	}
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
@@ -498,8 +447,8 @@ func TestUploadFile_WordDocument(t *testing.T) {
 	}
 
 	// Verify correct bucket selection for Word documents
-	if s3Bucket != testDocsBucket {
-		t.Errorf("expected S3 bucket %s, got %s", testDocsBucket, s3Bucket)
+	if s3Bucket != testBucket {
+		t.Errorf("expected S3 bucket %s, got %s", testBucket, s3Bucket)
 	}
 }
 
@@ -513,19 +462,10 @@ func TestUploadFile_InvalidFileTypeForImage(t *testing.T) {
 	router.POST("/api/v1/files", handler.UploadFile)
 
 	// Try to upload PDF as portfolio-image
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test.pdf"`}
-	h["Content-Type"] = []string{"application/pdf"}
-	part, _ := writer.CreatePart(h)
-	_, _ = part.Write([]byte("PDF data"))
-	_ = writer.WriteField("fileType", "portfolio-image")
-	_ = writer.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
+	req, w, err := createMultipartRequest("test.pdf", "application/pdf", "portfolio-image", []byte("PDF data"))
+	if err != nil {
+		t.Fatalf("failed to create multipart request: %v", err)
+	}
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -547,19 +487,10 @@ func TestUploadFile_InvalidFileTypeForDocument(t *testing.T) {
 	router.POST("/api/v1/files", handler.UploadFile)
 
 	// Try to upload image as document
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test.png"`}
-	h["Content-Type"] = []string{"image/png"}
-	part, _ := writer.CreatePart(h)
-	_, _ = part.Write([]byte("image data"))
-	_ = writer.WriteField("fileType", "document")
-	_ = writer.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
+	req, w, err := createMultipartRequest("test.png", "image/png", "document", []byte("image data"))
+	if err != nil {
+		t.Fatalf("failed to create multipart request: %v", err)
+	}
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -689,7 +620,7 @@ func TestUploadFile_HostileFilenames(t *testing.T) {
 			createdFile := &repository.StorageFile{
 				ID:       1,
 				S3Key:    "uuid-key.png",
-				S3Bucket: testImagesBucket,
+				S3Bucket: testBucket,
 				FileName: tc.expectedFilename,
 				FileSize: 8,
 				MimeType: "image/png",
@@ -748,54 +679,6 @@ func TestUploadFile_HostileFilenames(t *testing.T) {
 	}
 }
 
-func TestUploadFile_MiniatureImage(t *testing.T) {
-	var uploadedBucket string
-
-	createdFile := &repository.StorageFile{
-		ID:       1,
-		S3Key:    "generated-uuid.png",
-		S3Bucket: testMiniBucket,
-		FileName: "miniature.png",
-		FileSize: 8,
-		MimeType: "image/png",
-		FileType: "miniature-image",
-	}
-
-	mockRepo := &mockRepository{
-		createFileFunc: func(_ context.Context, bucket, key, _, _ string, _ int64, _ string) (*repository.StorageFile, error) {
-			uploadedBucket = bucket
-			createdFile.S3Key = key
-			return createdFile, nil
-		},
-	}
-
-	mockStore := &mockStorage{
-		putObjectFunc: func(_ context.Context, _, _ string, _ io.Reader, _ int64, _ string) error {
-			return nil
-		},
-	}
-
-	cfg := createTestConfig()
-	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
-
-	router := setupTestRouter()
-	router.POST("/api/v1/files", handler.UploadFile)
-
-	req, w, err := createMultipartRequest("miniature.png", "image/png", "miniature-image", []byte("png data"))
-	if err != nil {
-		t.Fatalf("failed to create multipart request: %v", err)
-	}
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected status %d, got %d: %s", http.StatusOK, w.Code, w.Body.String())
-	}
-
-	if uploadedBucket != testMiniBucket {
-		t.Errorf("expected bucket %s, got %s", testMiniBucket, uploadedBucket)
-	}
-}
-
 // =============================================================================
 // Upload File Context Propagation Test
 // =============================================================================
@@ -819,8 +702,7 @@ func TestUploadFile_ContextPropagation(t *testing.T) {
 	cfg := createTestConfig()
 	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
 
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
+	router := setupTestRouter()
 
 	// Add middleware that injects a sentinel value into the context
 	router.Use(func(c *gin.Context) {
@@ -831,20 +713,10 @@ func TestUploadFile_ContextPropagation(t *testing.T) {
 
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	// Create multipart request
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	h := make(map[string][]string)
-	h["Content-Disposition"] = []string{`form-data; name="file"; filename="test.png"`}
-	h["Content-Type"] = []string{"image/png"}
-	part, _ := writer.CreatePart(h)
-	_, _ = part.Write([]byte("data"))
-	_ = writer.WriteField("fileType", "portfolio-image")
-	_ = writer.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/files", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	w := httptest.NewRecorder()
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("data"))
+	if err != nil {
+		t.Fatalf("failed to create multipart request: %v", err)
+	}
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
