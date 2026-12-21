@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ import (
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "File to upload"
-// @Param fileType formData string true "File type: portfolio-image, miniature-image, document"
+// @Param fileType formData string true "File type: portfolio-image, miniature-image"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
@@ -39,7 +40,7 @@ func (h *Handler) UploadFile(c *gin.Context) {
 	// Get required fileType parameter
 	fileType := c.PostForm("fileType")
 	if fileType == "" {
-		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required (portfolio-image, miniature-image, document)")
+		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required ("+fileTypeList+")")
 		return
 	}
 
@@ -49,24 +50,6 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 
-	// Validate file type
-	contentType := file.Header.Get("Content-Type")
-	if !h.isAllowedContentType(contentType) {
-		commonHandlers.RespondError(c, http.StatusBadRequest, "invalid file type")
-		return
-	}
-
-	// Determine bucket based on file type
-	bucket, err := h.getBucketForFileType(fileType, contentType)
-	if err != nil {
-		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	// Generate unique key
-	ext := filepath.Ext(file.Filename)
-	key := fmt.Sprintf("%s%s", uuid.New().String(), ext)
-
 	// Open file
 	src, err := file.Open()
 	if err != nil {
@@ -74,6 +57,27 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 	defer src.Close()
+
+	// Validate file type
+	contentType, err := detectContentType(src)
+	if err != nil {
+		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "failed to read file")
+		return
+	}
+	if !h.isAllowedContentType(contentType) {
+		commonHandlers.RespondError(c, http.StatusBadRequest, "invalid file type")
+		return
+	}
+
+	if err := checkUpload(fileType, contentType); err != nil {
+		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	bucket := h.cfg.Bucket
+
+	// Generate unique key
+	ext := filepath.Ext(file.Filename)
+	key := fmt.Sprintf("%s%s", uuid.New().String(), ext)
 
 	// Upload to S3
 	if err := h.storage.PutObject(c.Request.Context(), bucket, key, src, file.Size, contentType); err != nil {
@@ -118,6 +122,18 @@ func (h *Handler) UploadFile(c *gin.Context) {
 	})
 }
 
+// detectContentType reads the type from the file's first bytes, since the client's header can claim any, and rewinds
+func detectContentType(src io.ReadSeeker) (string, error) {
+	head, err := io.ReadAll(io.LimitReader(src, 512))
+	if err != nil {
+		return "", fmt.Errorf("failed to read file header: %w", err)
+	}
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("failed to rewind file: %w", err)
+	}
+	return http.DetectContentType(head), nil
+}
+
 func (h *Handler) isAllowedContentType(contentType string) bool {
 	for _, ct := range h.cfg.AllowedFileTypes {
 		if strings.HasPrefix(contentType, ct) {
@@ -127,27 +143,13 @@ func (h *Handler) isAllowedContentType(contentType string) bool {
 	return false
 }
 
-func (h *Handler) getBucketForFileType(fileType, contentType string) (string, error) {
-	// Get bucket for fileType
-	bucket, err := h.fileTypeToBucket(fileType)
-	if err != nil {
-		return "", err
+// checkUpload rejects an unknown fileType or content that is not an image
+func checkUpload(fileType, contentType string) error {
+	if err := checkFileType(fileType); err != nil {
+		return err
 	}
-
-	// Validate content type matches fileType
-	switch fileType {
-	case "portfolio-image", "miniature-image":
-		if !strings.HasPrefix(contentType, "image/") {
-			return "", fmt.Errorf("%s requires image content type", fileType)
-		}
-	case "document":
-		isPDF := strings.HasPrefix(contentType, "application/pdf")
-		isWord := strings.HasPrefix(contentType, "application/msword") ||
-			strings.HasPrefix(contentType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-		if !isPDF && !isWord {
-			return "", fmt.Errorf("document requires PDF or Word document content type")
-		}
+	if !strings.HasPrefix(contentType, "image/") {
+		return fmt.Errorf("%s requires image content type", fileType)
 	}
-
-	return bucket, nil
+	return nil
 }

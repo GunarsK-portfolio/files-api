@@ -31,16 +31,13 @@ func TestNew_ReturnsHandler(t *testing.T) {
 }
 
 // =============================================================================
-// File Type to Bucket Tests
+// File Type Tests
 // =============================================================================
 
-func TestFileTypeToBucket_Invalid(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
-	_, err := handler.fileTypeToBucket("invalid-type")
+func TestCheckFileType_Invalid(t *testing.T) {
+	err := checkFileType("invalid-type")
 	if err == nil {
-		t.Error("expected error for invalid file type")
+		t.Fatal("expected error for invalid file type")
 	}
 	if !strings.Contains(err.Error(), "invalid fileType") {
 		t.Errorf("expected 'invalid fileType' error, got %v", err)
@@ -79,45 +76,31 @@ func TestIsAllowedContentType_ValidImage(t *testing.T) {
 }
 
 // =============================================================================
-// Get Bucket For File Type Tests
+// Check Upload Tests
 // =============================================================================
 
-func TestGetBucketForFileType_ValidCombinations(t *testing.T) {
-	cfg := createTestConfig()
-	handler := New(&mockRepository{}, nil, cfg, &mockActionLogRepo{})
-
+func TestCheckUpload_Combinations(t *testing.T) {
 	testCases := []struct {
 		fileType    string
 		contentType string
-		wantBucket  string
 		wantErr     bool
 	}{
-		{"portfolio-image", "image/png", testBucket, false},
-		{"portfolio-image", "image/jpeg", testBucket, false},
-		{"miniature-image", "image/png", testBucket, false},
-		{"miniature-image", "image/gif", testBucket, false},
-		{"document", "application/pdf", testBucket, false},
+		{"portfolio-image", "image/png", false},
+		{"portfolio-image", "image/jpeg", false},
+		{"miniature-image", "image/png", false},
+		{"miniature-image", "image/gif", false},
 		// Invalid combinations
-		{"portfolio-image", "application/pdf", "", true},
-		{"miniature-image", "text/plain", "", true},
-		{"document", "image/png", "", true},
+		{"portfolio-image", "application/pdf", true},
+		{"miniature-image", "text/plain", true},
+		{"document", "application/pdf", true},
 	}
 
 	for _, tc := range testCases {
 		name := tc.fileType + "_" + tc.contentType
 		t.Run(name, func(t *testing.T) {
-			bucket, err := handler.getBucketForFileType(tc.fileType, tc.contentType)
-			if tc.wantErr {
-				if err == nil {
-					t.Error("expected error, got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if bucket != tc.wantBucket {
-					t.Errorf("expected bucket %s, got %s", tc.wantBucket, bucket)
-				}
+			err := checkUpload(tc.fileType, tc.contentType)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("checkUpload(%s, %s) error = %v, wantErr %v", tc.fileType, tc.contentType, err, tc.wantErr)
 			}
 		})
 	}

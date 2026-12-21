@@ -3,7 +3,7 @@
 ## Overview
 
 The files-api uses Go's standard `testing` package with httptest for handler
-and route-level unit tests. **45 tests total** across handlers and routes.
+and route-level unit tests. **43 tests total** across handlers and routes.
 This service handles file uploads/downloads to MinIO/S3 storage.
 
 ## Quick Commands
@@ -40,14 +40,14 @@ go test -v -run Permission ./internal/routes/
 
 ## Test Files
 
-### `internal/handlers/` - 32 tests
+### `internal/handlers/` - 30 tests
 
 | File | Tests | Coverage |
 | ---- | ----- | -------- |
 | `delete_test.go` | 7 | Success, invalid ID, not found, errors, context |
 | `download_test.go` | 7 | Invalid type, type mismatch, not found, errors, traversal |
-| `upload_test.go` | 14 | Success, validation, S3/DB errors, cleanup, hostiles |
-| `handler_test.go` | 4 | Bucket mapping, content types, constructor |
+| `upload_test.go` | 12 | Success, validation, document type rejected, S3/DB errors, cleanup, hostiles |
+| `handler_test.go` | 4 | File type and upload checks, content types, constructor |
 
 ### `internal/routes/` - 13 tests
 
@@ -82,7 +82,7 @@ if w.Code != http.StatusOK { ... }
 
 ```go
 req, w, err := createMultipartRequest(
-    "test.png", "image/png", "portfolio-image", []byte("data"))
+    "test.png", "image/png", "portfolio-image", []byte(testPNG))
 if err != nil {
     t.Fatalf("failed to create multipart request: %v", err)
 }
@@ -122,7 +122,7 @@ file := createTestFile()
 - Invalid ID format (400 Bad Request)
 - Missing required fields (400 Bad Request)
 - File too large (400 Bad Request)
-- Invalid content type (400 Bad Request)
+- Invalid content type, read from the file's bytes (400 Bad Request)
 - Invalid file type (400 Bad Request)
 - S3 storage errors (500 Internal Server Error)
 - Database errors with S3 cleanup verification
@@ -140,7 +140,6 @@ File types, all stored in the one `S3_BUCKET`:
 
 - `portfolio-image`
 - `miniature-image`
-- `document`
 
 ## Storage Layer
 

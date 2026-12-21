@@ -27,7 +27,7 @@ func Load() *Config {
 		log.Fatalf("Invalid MAX_FILE_SIZE value: %s", maxFileSizeStr)
 	}
 
-	allowedTypesStr := common.GetEnv("ALLOWED_FILE_TYPES", "image/jpeg,image/jpg,image/png,image/gif,image/webp,application/pdf")
+	allowedTypesStr := common.GetEnv("ALLOWED_FILE_TYPES", "image/jpeg,image/jpg,image/png,image/gif,image/webp")
 	allowedTypes := strings.Split(allowedTypesStr, ",")
 	for i := range allowedTypes {
 		allowedTypes[i] = strings.TrimSpace(allowedTypes[i])

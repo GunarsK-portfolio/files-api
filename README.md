@@ -12,7 +12,7 @@ File upload/download service for portfolio platform.
 - File upload with JWT authentication
 - Public file download/streaming
 - File deletion (storage + database)
-- Semantic file types (portfolio-image, miniature-image, document)
+- Semantic file types (portfolio-image, miniature-image)
 - Database tracking for file metadata
 - RESTful API with Swagger documentation
 - Health check endpoint
@@ -143,7 +143,6 @@ Base URL: `http://localhost:8085/api/v1`
 
 - `portfolio-image` - Professional portfolio project images
 - `miniature-image` - Miniature painting photos
-- `document` - PDFs, CVs, resumes
 
 ## Swagger Documentation
 
@@ -168,7 +167,7 @@ When running, Swagger UI is available at:
 | `S3_USE_SSL` | Use SSL for S3 | `false` |
 | `S3_BUCKET` | S3 bucket holding every file type | - |
 | `MAX_FILE_SIZE` | Max upload size (bytes) | `10485760` (10MB) |
-| `ALLOWED_FILE_TYPES` | Allowed MIME types | (see docs for full list) |
+| `ALLOWED_FILE_TYPES` | Allowed MIME types, matched against the file's bytes | JPEG, PNG, GIF, WebP |
 
 ## Integration
 

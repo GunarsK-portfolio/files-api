@@ -29,6 +29,8 @@ const (
 	testFileType    = "portfolio-image"
 	testFileSize    = int64(1024)
 	testMaxFileSize = int64(10485760) // 10MB
+	testPNG         = "\x89PNG\r\n\x1a\n"
+	testPDF         = "%PDF-1.7"
 )
 
 // =============================================================================

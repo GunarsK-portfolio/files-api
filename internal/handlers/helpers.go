@@ -1,13 +1,20 @@
 package handlers
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
-// fileTypeToBucket returns the configured bucket for a known fileType
-func (h *Handler) fileTypeToBucket(fileType string) (string, error) {
-	switch fileType {
-	case "portfolio-image", "miniature-image", "document":
-		return h.cfg.Bucket, nil
-	default:
-		return "", fmt.Errorf("invalid fileType: must be portfolio-image, miniature-image, or document")
+// fileTypes are the upload categories; every one holds images, all in the configured bucket
+var fileTypes = []string{"portfolio-image", "miniature-image"}
+
+var fileTypeList = strings.Join(fileTypes, ", ")
+
+// checkFileType rejects a fileType outside fileTypes
+func checkFileType(fileType string) error {
+	if !slices.Contains(fileTypes, fileType) {
+		return fmt.Errorf("invalid fileType: must be one of %s", fileTypeList)
 	}
+	return nil
 }

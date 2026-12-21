@@ -127,7 +127,7 @@ func TestUploadFile_InvalidContentType(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test.exe", "application/x-executable", "document", []byte("fake executable data"))
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("text claiming to be a png"))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -149,6 +149,7 @@ func TestUploadFile_InvalidContentType(t *testing.T) {
 func TestUploadFile_Success(t *testing.T) {
 	var s3Bucket, s3Key, s3ContentType string
 	var s3Size int64
+	var s3Content []byte
 	var dbBucket, dbKey string
 	var dbCreateCalled bool
 
@@ -173,12 +174,14 @@ func TestUploadFile_Success(t *testing.T) {
 	}
 
 	mockStore := &mockStorage{
-		putObjectFunc: func(_ context.Context, bucket, key string, _ io.Reader, size int64, contentType string) error {
+		putObjectFunc: func(_ context.Context, bucket, key string, reader io.Reader, size int64, contentType string) error {
 			s3Bucket = bucket
 			s3Key = key
 			s3Size = size
 			s3ContentType = contentType
-			return nil
+			var err error
+			s3Content, err = io.ReadAll(reader)
+			return err
 		},
 	}
 
@@ -188,7 +191,9 @@ func TestUploadFile_Success(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test-upload.png", "image/png", "portfolio-image", []byte("fake png data"))
+	// A PNG declared as JPEG, longer than the 512 bytes its type is read from
+	content := append([]byte(testPNG), make([]byte, 1000)...)
+	req, w, err := createMultipartRequest("test-upload.png", "image/jpeg", "portfolio-image", content)
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -209,8 +214,11 @@ func TestUploadFile_Success(t *testing.T) {
 	if s3Key == "test-upload.png" {
 		t.Error("S3 key should be server-generated UUID, not client filename")
 	}
-	if s3Size != 13 { // "fake png data" is 13 bytes
-		t.Errorf("expected S3 size 13, got %d", s3Size)
+	if s3Size != int64(len(content)) {
+		t.Errorf("expected S3 size %d, got %d", len(content), s3Size)
+	}
+	if !bytes.Equal(s3Content, content) {
+		t.Errorf("expected S3 to receive the whole file, got %d of %d bytes", len(s3Content), len(content))
 	}
 	if s3ContentType != "image/png" {
 		t.Errorf("expected S3 content type image/png, got %s", s3ContentType)
@@ -260,7 +268,7 @@ func TestUploadFile_S3Error_DBNotTouched(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("data"))
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte(testPNG))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -308,7 +316,7 @@ func TestUploadFile_DBError_CleansUpS3Object(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("data"))
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte(testPNG))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -331,126 +339,8 @@ func TestUploadFile_DBError_CleansUpS3Object(t *testing.T) {
 }
 
 // =============================================================================
-// Upload File Document Tests
+// Upload File Type Tests
 // =============================================================================
-
-func TestUploadFile_PDFDocument(t *testing.T) {
-	var s3Bucket, dbBucket string
-	var dbCreateCalled bool
-
-	createdFile := &repository.StorageFile{
-		ID:       1,
-		S3Key:    "generated-uuid.pdf",
-		S3Bucket: testBucket,
-		FileName: "test-document.pdf",
-		FileSize: 8,
-		MimeType: "application/pdf",
-		FileType: "document",
-	}
-
-	mockRepo := &mockRepository{
-		createFileFunc: func(_ context.Context, bucket, key, _, _ string, _ int64, _ string) (*repository.StorageFile, error) {
-			dbCreateCalled = true
-			dbBucket = bucket
-			createdFile.S3Key = key
-			return createdFile, nil
-		},
-	}
-
-	mockStore := &mockStorage{
-		putObjectFunc: func(_ context.Context, bucket, _ string, _ io.Reader, _ int64, _ string) error {
-			s3Bucket = bucket
-			return nil
-		},
-	}
-
-	cfg := createTestConfig()
-	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
-
-	router := setupTestRouter()
-	router.POST("/api/v1/files", handler.UploadFile)
-
-	req, w, err := createMultipartRequest("test-document.pdf", "application/pdf", "document", []byte("PDF data"))
-	if err != nil {
-		t.Fatalf("failed to create multipart request: %v", err)
-	}
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected status %d, got %d: %s", http.StatusOK, w.Code, w.Body.String())
-	}
-
-	if !dbCreateCalled {
-		t.Error("expected repository CreateFile to be called")
-	}
-
-	// Verify correct bucket selection for documents
-	if s3Bucket != testBucket {
-		t.Errorf("expected S3 bucket %s, got %s", testBucket, s3Bucket)
-	}
-	if dbBucket != testBucket {
-		t.Errorf("expected DB bucket %s, got %s", testBucket, dbBucket)
-	}
-}
-
-func TestUploadFile_WordDocument(t *testing.T) {
-	var s3Bucket string
-	var dbCreateCalled bool
-
-	createdFile := &repository.StorageFile{
-		ID:       1,
-		S3Key:    "generated-uuid.docx",
-		S3Bucket: testBucket,
-		FileName: "test-document.docx",
-		FileSize: 9,
-		MimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-		FileType: "document",
-	}
-
-	mockRepo := &mockRepository{
-		createFileFunc: func(_ context.Context, bucket, key, _, _ string, _ int64, _ string) (*repository.StorageFile, error) {
-			dbCreateCalled = true
-			createdFile.S3Key = key
-			return createdFile, nil
-		},
-	}
-
-	mockStore := &mockStorage{
-		putObjectFunc: func(_ context.Context, bucket, _ string, _ io.Reader, _ int64, _ string) error {
-			s3Bucket = bucket
-			return nil
-		},
-	}
-
-	cfg := createTestConfig()
-	// Add Word document to allowed types
-	cfg.AllowedFileTypes = append(cfg.AllowedFileTypes,
-		"application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-	handler := New(mockRepo, mockStore, cfg, &mockActionLogRepo{})
-
-	router := setupTestRouter()
-	router.POST("/api/v1/files", handler.UploadFile)
-
-	req, w, err := createMultipartRequest("test-document.docx",
-		"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document", []byte("Word data"))
-	if err != nil {
-		t.Fatalf("failed to create multipart request: %v", err)
-	}
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected status %d, got %d: %s", http.StatusOK, w.Code, w.Body.String())
-	}
-
-	if !dbCreateCalled {
-		t.Error("expected repository CreateFile to be called")
-	}
-
-	// Verify correct bucket selection for Word documents
-	if s3Bucket != testBucket {
-		t.Errorf("expected S3 bucket %s, got %s", testBucket, s3Bucket)
-	}
-}
 
 func TestUploadFile_InvalidFileTypeForImage(t *testing.T) {
 	mockRepo := &mockRepository{}
@@ -462,7 +352,7 @@ func TestUploadFile_InvalidFileTypeForImage(t *testing.T) {
 	router.POST("/api/v1/files", handler.UploadFile)
 
 	// Try to upload PDF as portfolio-image
-	req, w, err := createMultipartRequest("test.pdf", "application/pdf", "portfolio-image", []byte("PDF data"))
+	req, w, err := createMultipartRequest("test.pdf", "application/pdf", "portfolio-image", []byte(testPDF))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -477,7 +367,7 @@ func TestUploadFile_InvalidFileTypeForImage(t *testing.T) {
 	}
 }
 
-func TestUploadFile_InvalidFileTypeForDocument(t *testing.T) {
+func TestUploadFile_DocumentTypeRejected(t *testing.T) {
 	mockRepo := &mockRepository{}
 	mockStore := &mockStorage{}
 	cfg := createTestConfig()
@@ -486,8 +376,7 @@ func TestUploadFile_InvalidFileTypeForDocument(t *testing.T) {
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	// Try to upload image as document
-	req, w, err := createMultipartRequest("test.png", "image/png", "document", []byte("image data"))
+	req, w, err := createMultipartRequest("resume.pdf", "application/pdf", "document", []byte(testPDF))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -497,8 +386,8 @@ func TestUploadFile_InvalidFileTypeForDocument(t *testing.T) {
 		t.Errorf("expected status %d, got %d", http.StatusBadRequest, w.Code)
 	}
 
-	if !strings.Contains(w.Body.String(), "requires PDF or Word document") {
-		t.Errorf("expected 'requires PDF or Word document' error, got %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), "invalid fileType") {
+		t.Errorf("expected 'invalid fileType' error, got %s", w.Body.String())
 	}
 }
 
@@ -528,7 +417,7 @@ func TestUploadFile_DBError_S3CleanupFailure_ReturnsOriginalError(t *testing.T) 
 	router := setupTestRouter()
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("data"))
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte(testPNG))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
@@ -648,7 +537,7 @@ func TestUploadFile_HostileFilenames(t *testing.T) {
 			router := setupTestRouter()
 			router.POST("/api/v1/files", handler.UploadFile)
 
-			req, w, err := createMultipartRequest(tc.filename, "image/png", "portfolio-image", []byte("png data"))
+			req, w, err := createMultipartRequest(tc.filename, "image/png", "portfolio-image", []byte(testPNG))
 			if err != nil {
 				t.Fatalf("failed to create multipart request: %v", err)
 			}
@@ -713,7 +602,7 @@ func TestUploadFile_ContextPropagation(t *testing.T) {
 
 	router.POST("/api/v1/files", handler.UploadFile)
 
-	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte("data"))
+	req, w, err := createMultipartRequest("test.png", "image/png", "portfolio-image", []byte(testPNG))
 	if err != nil {
 		t.Fatalf("failed to create multipart request: %v", err)
 	}
