@@ -43,7 +43,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "File type: portfolio-image, miniature-image",
+                        "description": "File type: portfolio-image, miniature-image, document",
                         "name": "fileType",
                         "in": "formData",
                         "required": true
@@ -109,7 +109,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "File type: portfolio-image, miniature-image",
+                        "description": "File type: portfolio-image, miniature-image, document",
                         "name": "fileType",
                         "in": "path",
                         "required": true

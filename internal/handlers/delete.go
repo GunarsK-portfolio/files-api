@@ -39,8 +39,15 @@ func (h *Handler) DeleteFile(c *gin.Context) {
 		return
 	}
 
+	// Map fileType to bucket
+	bucket, err := h.fileTypeToBucket(file.FileType)
+	if err != nil {
+		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "invalid file type in database")
+		return
+	}
+
 	// Delete from S3
-	if err := h.storage.DeleteObject(c.Request.Context(), h.cfg.Bucket, file.S3Key); err != nil {
+	if err := h.storage.DeleteObject(c.Request.Context(), bucket, file.S3Key); err != nil {
 		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "failed to delete file from storage")
 		return
 	}

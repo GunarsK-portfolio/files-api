@@ -18,7 +18,7 @@ paths:
         name: file
         required: true
         type: file
-      - description: 'File type: portfolio-image, miniature-image'
+      - description: 'File type: portfolio-image, miniature-image, document'
         in: formData
         name: fileType
         required: true
@@ -64,7 +64,7 @@ paths:
     get:
       description: Stream file from MinIO/S3 storage
       parameters:
-      - description: 'File type: portfolio-image, miniature-image'
+      - description: 'File type: portfolio-image, miniature-image, document'
         in: path
         name: fileType
         required: true

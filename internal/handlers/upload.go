@@ -20,7 +20,7 @@ import (
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "File to upload"
-// @Param fileType formData string true "File type: portfolio-image, miniature-image"
+// @Param fileType formData string true "File type: portfolio-image, miniature-image, document"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
@@ -39,7 +39,7 @@ func (h *Handler) UploadFile(c *gin.Context) {
 	// Get required fileType parameter
 	fileType := c.PostForm("fileType")
 	if fileType == "" {
-		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required ("+fileTypeList+")")
+		commonHandlers.RespondError(c, http.StatusBadRequest, "fileType is required (portfolio-image, miniature-image, document)")
 		return
 	}
 
@@ -56,11 +56,12 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 
-	if err := checkUpload(fileType, contentType); err != nil {
+	// Determine bucket based on file type
+	bucket, err := h.getBucketForFileType(fileType, contentType)
+	if err != nil {
 		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	bucket := h.cfg.Bucket
 
 	// Generate unique key
 	ext := filepath.Ext(file.Filename)
@@ -126,13 +127,27 @@ func (h *Handler) isAllowedContentType(contentType string) bool {
 	return false
 }
 
-// checkUpload rejects an unknown fileType or content that is not an image
-func checkUpload(fileType, contentType string) error {
-	if err := checkFileType(fileType); err != nil {
-		return err
+func (h *Handler) getBucketForFileType(fileType, contentType string) (string, error) {
+	// Get bucket for fileType
+	bucket, err := h.fileTypeToBucket(fileType)
+	if err != nil {
+		return "", err
 	}
-	if !strings.HasPrefix(contentType, "image/") {
-		return fmt.Errorf("%s requires image content type", fileType)
+
+	// Validate content type matches fileType
+	switch fileType {
+	case "portfolio-image", "miniature-image":
+		if !strings.HasPrefix(contentType, "image/") {
+			return "", fmt.Errorf("%s requires image content type", fileType)
+		}
+	case "document":
+		isPDF := strings.HasPrefix(contentType, "application/pdf")
+		isWord := strings.HasPrefix(contentType, "application/msword") ||
+			strings.HasPrefix(contentType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+		if !isPDF && !isWord {
+			return "", fmt.Errorf("document requires PDF or Word document content type")
+		}
 	}
-	return nil
+
+	return bucket, nil
 }

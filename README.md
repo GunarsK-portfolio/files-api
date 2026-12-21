@@ -12,7 +12,7 @@ File upload/download service for portfolio platform.
 - File upload with JWT authentication
 - Public file download/streaming
 - File deletion (storage + database)
-- Semantic file types (portfolio-image, miniature-image)
+- Semantic file types (portfolio-image, miniature-image, document)
 - Database tracking for file metadata
 - RESTful API with Swagger documentation
 - Health check endpoint
@@ -143,6 +143,7 @@ Base URL: `http://localhost:8085/api/v1`
 
 - `portfolio-image` - Professional portfolio project images
 - `miniature-image` - Miniature painting photos
+- `document` - PDFs, CVs, resumes
 
 ## Swagger Documentation
 

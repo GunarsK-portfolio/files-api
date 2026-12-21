@@ -122,7 +122,7 @@ func TestDownloadFile_TypeMismatch(t *testing.T) {
 	router := setupTestRouter()
 	router.GET("/api/v1/files/:fileType/*key", handler.DownloadFile)
 
-	w := performRequest(router, http.MethodGet, "/api/v1/files/miniature-image/"+testFileKey)
+	w := performRequest(router, http.MethodGet, "/api/v1/files/document/"+testFileKey)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected status %d, got %d", http.StatusNotFound, w.Code)
