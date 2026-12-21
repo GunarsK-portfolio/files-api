@@ -167,7 +167,7 @@ When running, Swagger UI is available at:
 | `S3_USE_SSL` | Use SSL for S3 | `false` |
 | `S3_BUCKET` | S3 bucket holding every file type | - |
 | `MAX_FILE_SIZE` | Max upload size (bytes) | `10485760` (10MB) |
-| `ALLOWED_FILE_TYPES` | Allowed MIME types | (see docs for full list) |
+| `ALLOWED_FILE_TYPES` | Allowed MIME types, matched against the file's bytes | JPEG, PNG, GIF, WebP |
 
 ## Integration
 

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -49,8 +50,20 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		return
 	}
 
+	// Open file
+	src, err := file.Open()
+	if err != nil {
+		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "failed to open file")
+		return
+	}
+	defer src.Close()
+
 	// Validate file type
-	contentType := file.Header.Get("Content-Type")
+	contentType, err := detectContentType(src)
+	if err != nil {
+		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "failed to read file")
+		return
+	}
 	if !h.isAllowedContentType(contentType) {
 		commonHandlers.RespondError(c, http.StatusBadRequest, "invalid file type")
 		return
@@ -65,14 +78,6 @@ func (h *Handler) UploadFile(c *gin.Context) {
 	// Generate unique key
 	ext := filepath.Ext(file.Filename)
 	key := fmt.Sprintf("%s%s", uuid.New().String(), ext)
-
-	// Open file
-	src, err := file.Open()
-	if err != nil {
-		commonHandlers.LogAndRespondError(c, http.StatusInternalServerError, err, "failed to open file")
-		return
-	}
-	defer src.Close()
 
 	// Upload to S3
 	if err := h.storage.PutObject(c.Request.Context(), bucket, key, src, file.Size, contentType); err != nil {
@@ -115,6 +120,18 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		"url":      fmt.Sprintf("/api/v1/files/%s/%s", fileType, key),
 		"fileType": fileType,
 	})
+}
+
+// detectContentType reads the type from the file's first bytes, since the client's header can claim any, and rewinds
+func detectContentType(src io.ReadSeeker) (string, error) {
+	head, err := io.ReadAll(io.LimitReader(src, 512))
+	if err != nil {
+		return "", fmt.Errorf("failed to read file header: %w", err)
+	}
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("failed to rewind file: %w", err)
+	}
+	return http.DetectContentType(head), nil
 }
 
 func (h *Handler) isAllowedContentType(contentType string) bool {

@@ -82,7 +82,7 @@ if w.Code != http.StatusOK { ... }
 
 ```go
 req, w, err := createMultipartRequest(
-    "test.png", "image/png", "portfolio-image", []byte("data"))
+    "test.png", "image/png", "portfolio-image", []byte(testPNG))
 if err != nil {
     t.Fatalf("failed to create multipart request: %v", err)
 }
@@ -122,7 +122,7 @@ file := createTestFile()
 - Invalid ID format (400 Bad Request)
 - Missing required fields (400 Bad Request)
 - File too large (400 Bad Request)
-- Invalid content type (400 Bad Request)
+- Invalid content type, read from the file's bytes (400 Bad Request)
 - Invalid file type (400 Bad Request)
 - S3 storage errors (500 Internal Server Error)
 - Database errors with S3 cleanup verification
