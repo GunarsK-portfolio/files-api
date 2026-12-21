@@ -16,7 +16,7 @@ import (
 // @Description Stream file from MinIO/S3 storage
 // @Tags files
 // @Produce octet-stream
-// @Param fileType path string true "File type: portfolio-image, miniature-image, document"
+// @Param fileType path string true "File type: portfolio-image, miniature-image"
 // @Param key path string true "File key/path"
 // @Success 200 {file} binary
 // @Failure 404 {object} map[string]string
@@ -30,12 +30,11 @@ func (h *Handler) DownloadFile(c *gin.Context) {
 		key = key[1:]
 	}
 
-	// Map fileType to bucket
-	bucket, err := h.fileTypeToBucket(fileType)
-	if err != nil {
+	if err := checkFileType(fileType); err != nil {
 		commonHandlers.RespondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	bucket := h.cfg.Bucket
 
 	// Get file metadata from database to get original filename
 	fileRecord, err := h.repo.GetFileByKey(c.Request.Context(), bucket, key)
